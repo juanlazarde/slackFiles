@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- The license is declared in the current format, since `setuptools` may stop building the old one after 2027-02-18
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
