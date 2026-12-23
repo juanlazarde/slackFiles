@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=77.0.3", "wheel"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -27,20 +27,25 @@ classifiers = [
    "Programming Language :: Python :: 3.12",
    "Programming Language :: Python :: 3.13",
    "Programming Language :: Python :: 3.14",
+   "Programming Language :: Python :: 3.15",
    "Topic :: Utilities",
 ]
 keywords = ["slack", "file-downloader", "cli", "automation"]
 
+[project.urls]
+Repository = "https://github.com/juanlazarde/slackFiles"
+Issues = "https://github.com/juanlazarde/slackFiles/issues"
+Changelog = "https://github.com/juanlazarde/slackFiles/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
-dev = ["black", "mypy", "pytest"]
+dev = ["black", "mypy"]
 
 [project.scripts]
 slackfiles = "slackFiles.app:main"
 
 [tool.setuptools.packages.find]
 include = ["slackFiles"]
-exclude = ["slack_downloads"]
 
 [tool.black]
 line-length = 120
-target-version = ['py313']
+target-version = ['py310']
