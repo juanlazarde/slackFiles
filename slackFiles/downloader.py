@@ -3,6 +3,7 @@ import os
 import time
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 import requests
 import requests.exceptions
@@ -30,6 +31,17 @@ def get_unique_filename(base: str, directory: Path) -> Path:
     raise RuntimeError(f"Too many versions of '{base}' in {directory}")
 
 
+def is_slack_url(url: str) -> bool:
+    if "\\" in url:  # urlparse and requests disagree on the host when there is a backslash
+        return False
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and (host == "slack.com" or host.endswith(".slack.com"))
+
+
 def download_file(file_info: dict, channel_name: str, logger: logging.Logger) -> None:
     url = file_info.get("url_private_download") or file_info.get("url_private") or file_info.get("external_url")
     if not url:
@@ -49,7 +61,7 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
 
     for attempt in range(1, MAX_RETRIES + 1):
         try:
-            headers = HEADERS if "slack.com" in url else {}
+            headers = HEADERS if is_slack_url(url) else {}
             resp = requests.get(url, headers=headers, stream=True, timeout=10)
             if resp.status_code == 200:
                 with open(filepath, "wb") as f:

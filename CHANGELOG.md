@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tests no longer need a Slack token or call the Slack API
 - Type errors reported by mypy in `slack_api.py`
 
+### Security
+
+- The Slack token is now sent only over HTTPS to `slack.com` and its subdomains, not to any URL containing `slack.com`
+
 ## [0.2.0] - 2025-05-07
 
 ### Added
