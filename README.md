@@ -23,8 +23,8 @@ A robust Python CLI tool that downloads all files you have access to in your Sla
 Clone and install dependencies:
 
 ```bash
-git clone https://github.com/your-username/slack-file-downloader.git
-cd slack-file-downloader
+git clone https://github.com/juanlazarde/slackFiles.git
+cd slackFiles
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -33,7 +33,7 @@ pip install -e .
 Or install directly from Github:
 
 ```bash
-pip install git+https://github.com/your-username/slack-file-downloader.git
+pip install git+https://github.com/juanlazarde/slackFiles.git
 ```
 
 ## 🛠 Configuration
@@ -54,11 +54,10 @@ DOWNLOAD_DIR=slack_downloads
 Make sure your Slack token has the following scopes:
 
 - `files:read`
+- `channels:read`
 - `channels:history`
+- `groups:read`
 - `groups:history`
-- `im:history`
-- `mpim:history`
-- `users:read`
 - `remote_files:read`
 
 Refer to [Slack’s API Scopes](https://api.slack.com/scopes) for how to attach these to your token.
@@ -70,7 +69,7 @@ Refer to [Slack’s API Scopes](https://api.slack.com/scopes) for how to attach 
 3. Give your app a name and select your workspace.
 4. Under OAuth & Permissions, add the required scopes listed above.
 5. Install the app to your workspace.
-6. After installation, you’ll find your OAuth Token under
+6. After installation, you’ll find your OAuth Token under OAuth & Permissions, as "User OAuth Token".
 
 >💡 **OAuth Tokens for Your Workspace** start with `xoxp-`.
 >
@@ -90,6 +89,8 @@ Options:
 --channel <name>      Download files from a single channel
 --summary-json <file> Output summary stats to a JSON file
 ```
+
+The summary JSON contains `downloaded`, `skipped`, `failed`, `channels_processed`, `channels_failed` and `duration`.
 
 ## 📁 Output
 

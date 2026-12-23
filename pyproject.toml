@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slack-file-downloader"
-version = "0.2.0"
+version = "0.3.0"
 description = "Download all files from Slack channels using the Slack API."
 authors = [{ name = "Juan Lazarde", email = "t2n50i7gqh@chefalicious.com" }]
 readme = "README.md"
@@ -17,10 +17,7 @@ dependencies = [
     "pathvalidate>=3.2.3,<4.0.0",
     "python-dotenv>=1.2.2,<2.0.0",
     "requests>=2.33.0,<3.0.0",
-    "setuptools>=84.1.0,<85.0.0",
-    "slack_sdk>=3.35.0,<4.0.0",
     "urllib3>=2.8.0,<3.0.0",
-    "wheel>=0.46.2,<1.0.0",
 ]
 classifiers = [
    "Development Status :: 4 - Beta",

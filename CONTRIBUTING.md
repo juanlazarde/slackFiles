@@ -8,8 +8,8 @@ Thank you for considering contributing to this project! Your help is appreciated
 2. **Clone** your fork:  
 
     ```bash
-    git clone https://github.com/your-username/slack-file-downloader.git
-    cd slack-file-downloader
+    git clone https://github.com/your-username/slackFiles.git
+    cd slackFiles
     ```
 
 3. Create a virtual environment and install dependencies:
@@ -17,7 +17,7 @@ Thank you for considering contributing to this project! Your help is appreciated
     ```bash
     python -m venv .venv
     source .venv/bin/activate
-    pip install -e .[dev]
+    pip install -e ".[dev]"
     ```
 
 ## 💡 Ways to Contribute
@@ -29,10 +29,10 @@ Thank you for considering contributing to this project! Your help is appreciated
 
 ## 🔧 Running Tests
 
-We use unittest and pytest:
+We use unittest:
 
 ```bash
-python -m unittest discover
+python -m unittest discover -s tests
 ```
 
 ## ✅ Code Style
