@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import requests
 
-from slackFiles.downloader import download_file, get_unique_filename
+from slackFiles.downloader import USER_AGENT, download_file, get_unique_filename
 
 HEADERS = {"Authorization": "Bearer xoxb-test"}
 
@@ -61,7 +61,7 @@ class TestDownloadFileToken(unittest.TestCase):
             "https://FILES.SLACK.COM/f",
         ):
             with self.subTest(url=url):
-                self.assertEqual(self.sent_headers(url), HEADERS)
+                self.assertEqual(self.sent_headers(url), {"User-Agent": USER_AGENT, **HEADERS})
 
     def test_downloads_other_urls_without_token(self):
         for url in (
@@ -76,7 +76,7 @@ class TestDownloadFileToken(unittest.TestCase):
             "https://[slack.com/f",
         ):
             with self.subTest(url=url):
-                self.assertEqual(self.sent_headers(url), {})
+                self.assertEqual(self.sent_headers(url), {"User-Agent": USER_AGENT})
 
 
 class TestDownloadFileResult(unittest.TestCase):

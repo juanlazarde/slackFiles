@@ -73,6 +73,8 @@ def _collect_files(msg: dict, files: list, seen_ids: set) -> None:
             seen_ids.add(f["id"])
             files.append(f)
     for a in msg.get("attachments", []):
+        if a.get("is_msg_unfurl"):  # preview of a link to another Slack message, not a file
+            continue
         url = a.get("original_url") or a.get("title_link")
         if url and url not in seen_ids:
             seen_ids.add(url)

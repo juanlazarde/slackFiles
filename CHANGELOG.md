@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Slack login page returned instead of a file is reported as a failure
 - Slack listing calls are retried, and a failure is reported instead of returning a partial list as complete
 - Files with an empty name are saved under their ID
+- Links to other Slack messages are skipped instead of being downloaded as files
+- Downloads identify the app in the user agent, since some sites refuse the default one
 - `DEBUG_MODE=true` and `--debug` now show debug messages
 
 ### Security
