@@ -127,6 +127,12 @@ class TestThreadFiles(unittest.TestCase):
         self.assertEqual(calls[2].kwargs["params"]["cursor"], "next")
         self.assertEqual(mock_sleep.call_count, 2)
 
+    def test_skips_previews_of_slack_messages(self, mock_get, mock_sleep, _config):
+        shared = {"is_msg_unfurl": True, "original_url": "https://team.slack.com/archives/C1/p1"}
+        link = {"original_url": "https://example.com/doc"}
+        mock_get.return_value = messages(message("F1", attachments=[shared, link]))
+        self.assertEqual(self.ids(slack_api.fetch_files_from_channel("C1")), ["F1", "https://example.com/doc"])
+
     def test_message_without_replies_is_not_looked_up(self, mock_get, mock_sleep, _config):
         mock_get.return_value = messages(message("F1", ts="1.0", reply_count=0))
         slack_api.fetch_files_from_channel("C1")

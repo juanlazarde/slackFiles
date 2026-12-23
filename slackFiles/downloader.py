@@ -14,6 +14,7 @@ from .config import get_config
 
 MAX_RETRIES = 3
 RETRY_STATUSES = {408, 429, 500, 502, 503, 504}
+USER_AGENT = "slack-file-downloader"  # some sites, such as Wikipedia, refuse the requests default
 
 
 def rate_limit_sleep(response: Optional[requests.Response] = None, default: float = 1.0) -> None:
@@ -74,7 +75,7 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
     for attempt in range(1, MAX_RETRIES + 1):
         resp = None
         try:
-            headers = config["HEADERS"] if is_slack_url(url) else {}
+            headers = {"User-Agent": USER_AGENT, **(config["HEADERS"] if is_slack_url(url) else {})}
             resp = requests.get(url, headers=headers, stream=True, timeout=10)
             if resp.status_code == 200:
                 content_type = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
