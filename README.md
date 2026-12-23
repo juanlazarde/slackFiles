@@ -44,6 +44,7 @@ Create a `.env` file with:
 SLACK_API_TOKEN=xoxp-your-slack-token
 DOWNLOAD_THROTTLE=0.3
 DEBUG_MODE=false
+DOWNLOAD_DIR=slack_downloads
 ```
 
 > 💡 You must be a member of the channels you want to fetch files from.
@@ -92,9 +93,11 @@ Options:
 
 ## 📁 Output
 
-- Files saved to: `slack_downloads/<channel>/filename.ext`
-- Log file saved to: `slack_downloads/download.log`
-- ID tracker: `.downloaded_file_ids.txt` (to skip duplicates)
+`DOWNLOAD_DIR` defaults to `slack_downloads`.
+
+- Files saved to: `<DOWNLOAD_DIR>/<channel>/filename.ext`
+- Log file saved to: `<DOWNLOAD_DIR>/download.log`
+- ID tracker: `<DOWNLOAD_DIR>/.downloaded_file_ids.txt` (to skip duplicates)
 
 ## 🧪 Running Tests
 
