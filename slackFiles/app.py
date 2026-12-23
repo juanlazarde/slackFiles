@@ -105,7 +105,7 @@ def main() -> None:
             time.sleep(throttle)
 
     if args.summary_json:
-        summary = {
+        summary: dict[str, int | float] = {
             "downloaded": total_downloaded,
             "skipped": total_skipped,
             "duration": round(time.time() - start_time, 2),
