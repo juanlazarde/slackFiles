@@ -123,4 +123,4 @@ python -m slackFiles.app --debug
 
 ## 📄 License
 
-MIT © 2025 Juan Lazarde
+MIT © 2025-2026 Juan Lazarde
