@@ -6,11 +6,6 @@ from .config import get_config
 from .downloader import MAX_RETRIES, rate_limit_sleep
 from .logger import logger
 
-config = get_config()
-SLACK_API_BASE_URL = config["SLACK_API_BASE_URL"]
-HEADERS = config["HEADERS"]
-MAX_API_ITERATIONS = config["MAX_API_ITERATIONS"]
-
 
 class SlackAPIError(Exception):
     """A listing call failed. `files` holds any files found before the failure."""
@@ -21,10 +16,12 @@ class SlackAPIError(Exception):
 
 
 def _api_get(method: str, params: dict) -> tuple[dict, requests.Response]:
+    config = get_config()
+    url = f"{config['SLACK_API_BASE_URL']}/{method}"
     for attempt in range(1, MAX_RETRIES + 1):
         resp = None
         try:
-            resp = requests.get(f"{SLACK_API_BASE_URL}/{method}", headers=HEADERS, params=params, timeout=10)
+            resp = requests.get(url, headers=config["HEADERS"], params=params, timeout=10)
             if resp.status_code != 429 and resp.status_code < 500:
                 data = resp.json()
                 if not data.get("ok"):
@@ -46,8 +43,9 @@ def get_all_channels() -> list:
     channels: list[dict] = []
     cursor = None
     iterations = 0
+    max_iterations = get_config()["MAX_API_ITERATIONS"]
 
-    while iterations < MAX_API_ITERATIONS:
+    while iterations < max_iterations:
         params: dict[str, str | int] = {
             "types": "public_channel,private_channel",
             "limit": 200,
@@ -63,7 +61,7 @@ def get_all_channels() -> list:
         iterations += 1
         rate_limit_sleep(resp)
 
-    if iterations == MAX_API_ITERATIONS:
+    if iterations == max_iterations:
         logger.warning(f"⚠️ Exited channels due to API iteration limit: {iterations}.")
 
     return channels
@@ -73,8 +71,9 @@ def fetch_files_from_channel(channel_id: str) -> list:
     files: list[dict] = []
     seen_ids, cursor = set(), None
     iterations = 0
+    max_iterations = get_config()["MAX_API_ITERATIONS"]
 
-    while iterations < MAX_API_ITERATIONS:
+    while iterations < max_iterations:
         params: dict[str, str | int] = {"channel": channel_id, "limit": 200, **({"cursor": cursor} if cursor else {})}
         try:
             data, resp = _api_get("conversations.history", params)
@@ -100,7 +99,7 @@ def fetch_files_from_channel(channel_id: str) -> list:
         iterations += 1
         rate_limit_sleep(resp)
 
-    if iterations == MAX_API_ITERATIONS:
+    if iterations == max_iterations:
         logger.warning(f"⚠️ Exited fetching files in channel {channel_id} due to API iteration limit: {iterations}.")
 
     return files

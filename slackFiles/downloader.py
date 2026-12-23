@@ -12,9 +12,6 @@ from pathvalidate import sanitize_filename
 
 from .config import get_config
 
-config = get_config()
-DOWNLOAD_DIR = config["DOWNLOAD_DIR"]
-HEADERS = config["HEADERS"]
 MAX_RETRIES = 3
 RETRY_STATUSES = {408, 429, 500, 502, 503, 504}
 
@@ -58,7 +55,8 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
         return False
 
     base = sanitize_filename(file_info.get("name") or file_info["id"], replacement_text="_") or file_info["id"]
-    channel_dir = DOWNLOAD_DIR / channel_name
+    config = get_config()
+    channel_dir = config["DOWNLOAD_DIR"] / channel_name
     channel_dir.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -74,7 +72,7 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
     for attempt in range(1, MAX_RETRIES + 1):
         resp = None
         try:
-            headers = HEADERS if is_slack_url(url) else {}
+            headers = config["HEADERS"] if is_slack_url(url) else {}
             resp = requests.get(url, headers=headers, stream=True, timeout=10)
             if resp.status_code == 200:
                 content_type = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()

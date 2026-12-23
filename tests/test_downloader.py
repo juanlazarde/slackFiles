@@ -7,8 +7,14 @@ from unittest.mock import patch
 
 import requests
 
-import fake_slack  # noqa: F401  (must come before slackFiles)
-from slackFiles.downloader import HEADERS, download_file, get_unique_filename
+from slackFiles.downloader import download_file, get_unique_filename
+
+HEADERS = {"Authorization": "Bearer xoxb-test"}
+
+
+def fake_config(download_dir):
+    config = {"DOWNLOAD_DIR": Path(download_dir), "HEADERS": HEADERS}
+    return patch("slackFiles.downloader.get_config", return_value=config)
 
 
 class TestDownloader(unittest.TestCase):
@@ -39,7 +45,7 @@ class TestDownloader(unittest.TestCase):
 class TestDownloadFileToken(unittest.TestCase):
     def sent_headers(self, url):
         with tempfile.TemporaryDirectory() as tmpdir:
-            with patch("slackFiles.downloader.DOWNLOAD_DIR", Path(tmpdir)):
+            with fake_config(tmpdir):
                 with patch("slackFiles.downloader.requests.get") as mock_get:
                     mock_get.return_value.status_code = 200
                     mock_get.return_value.iter_content.return_value = [b"data"]
@@ -77,7 +83,7 @@ class TestDownloadFileResult(unittest.TestCase):
     def download(self, status):
         with tempfile.TemporaryDirectory() as tmpdir:
             with (
-                patch("slackFiles.downloader.DOWNLOAD_DIR", Path(tmpdir)),
+                fake_config(tmpdir),
                 patch("slackFiles.downloader.requests.get") as mock_get,
                 patch("slackFiles.downloader.time.sleep"),
             ):
@@ -118,7 +124,7 @@ class TestReliableDownloads(unittest.TestCase):
         self.folder = Path(tmp.name) / "general"
         info = {"id": "F1", "name": "f.txt", "url_private": self.SLACK_URL, **info}
         with (
-            patch("slackFiles.downloader.DOWNLOAD_DIR", Path(tmp.name)),
+            fake_config(tmp.name),
             patch("slackFiles.downloader.requests.get", side_effect=list(responses)) as self.mock_get,
             patch("slackFiles.downloader.time.sleep") as self.mock_sleep,
         ):

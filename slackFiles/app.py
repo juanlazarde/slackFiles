@@ -3,15 +3,11 @@ import json
 import sys
 import time
 
-from .config import get_config
+from .config import get_config, validate_token
 from .downloader import download_file
-from .logger import logger
+from .logger import logger, setup_logger
 from .slack_api import fetch_files_from_channel, get_all_channels
 from .tracker import load_downloaded_ids, persist_downloaded_ids
-
-config = get_config()
-DOWNLOAD_THROTTLE = config["DOWNLOAD_THROTTLE"]
-ID_TRACK_FILE = config["ID_TRACK_FILE"]
 
 
 def parse_args():
@@ -31,7 +27,25 @@ def main():
     channels_failed = 0
 
     args = parse_args()
-    downloaded_ids = load_downloaded_ids(ID_TRACK_FILE)
+
+    try:
+        config = get_config()
+        validate_token()
+    except EnvironmentError as e:
+        sys.exit(f"❌ {e}")
+
+    setup_logger(config["LOG_FILE"], debug=args.debug or config["DEBUG_MODE"])
+    throttle = config["DOWNLOAD_THROTTLE"]
+    track_file = config["ID_TRACK_FILE"]
+    legacy_track_file = config["LEGACY_ID_TRACK_FILE"]
+
+    # A custom DOWNLOAD_DIR used to keep its tracker in slack_downloads: copy it over once
+    if not track_file.exists() and legacy_track_file.exists():
+        downloaded_ids = load_downloaded_ids(legacy_track_file)
+        if not args.dry_run:
+            persist_downloaded_ids(downloaded_ids, track_file)
+    else:
+        downloaded_ids = load_downloaded_ids(track_file)
     new_ids = set()
 
     logger.info("Fetching channels...")
@@ -81,12 +95,12 @@ def main():
                 total_downloaded += 1
                 if not args.dry_run:
                     new_ids.add(f["id"])
-                    persist_downloaded_ids(downloaded_ids | new_ids, ID_TRACK_FILE)
+                    persist_downloaded_ids(downloaded_ids | new_ids, track_file)
             else:
                 total_failed += 1
 
-            logger.debug(f"Sleeping for {DOWNLOAD_THROTTLE:.2f} seconds")
-            time.sleep(DOWNLOAD_THROTTLE)
+            logger.debug(f"Sleeping for {throttle:.2f} seconds")
+            time.sleep(throttle)
 
     if args.summary_json:
         summary = {

@@ -4,13 +4,20 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-import fake_slack  # noqa: F401  (must come before slackFiles)
 from slackFiles import slack_api
 
+CONFIG = {
+    "HEADERS": {"Authorization": "Bearer xoxb-test"},
+    "SLACK_API_BASE_URL": "https://slack.com/api",
+    "MAX_API_ITERATIONS": 100,
+}
+fake_config = patch("slackFiles.slack_api.get_config", return_value=CONFIG)
 
+
+@fake_config
 class TestSlackAPI(unittest.TestCase):
     @patch("slackFiles.slack_api.requests.get")
-    def test_get_all_channels_success(self, mock_get):
+    def test_get_all_channels_success(self, mock_get, _config):
         mock_response = MagicMock(status_code=200)
         mock_response.json.return_value = {
             "ok": True,
@@ -27,7 +34,7 @@ class TestSlackAPI(unittest.TestCase):
         self.assertEqual(result[0]["name"], "general")
 
     @patch("slackFiles.slack_api.requests.get")
-    def test_fetch_files_from_channel(self, mock_get):
+    def test_fetch_files_from_channel(self, mock_get, _config):
         mock_response = MagicMock(status_code=200)
         mock_response.json.return_value = {
             "ok": True,
@@ -60,26 +67,27 @@ def page(*file_ids, cursor=""):
     return response(ok=True, messages=messages, response_metadata={"next_cursor": cursor})
 
 
+@fake_config
 @patch("slackFiles.downloader.time.sleep")
 @patch("slackFiles.slack_api.requests.get")
 class TestListingRetries(unittest.TestCase):
-    def test_retries_429_after_retry_after(self, mock_get, mock_sleep):
+    def test_retries_429_after_retry_after(self, mock_get, mock_sleep, _config):
         mock_get.side_effect = [response(429, {"Retry-After": "7"}), page("F1")]
         self.assertEqual([f["id"] for f in slack_api.fetch_files_from_channel("C1")], ["F1"])
         mock_sleep.assert_called_once_with(7)
 
-    def test_retries_server_and_network_errors(self, mock_get, mock_sleep):
+    def test_retries_server_and_network_errors(self, mock_get, mock_sleep, _config):
         mock_get.side_effect = [response(502), requests.ConnectionError("down"), page("F1")]
         self.assertEqual(len(slack_api.fetch_files_from_channel("C1")), 1)
 
-    def test_final_failure_raises_with_files_found_so_far(self, mock_get, mock_sleep):
+    def test_final_failure_raises_with_files_found_so_far(self, mock_get, mock_sleep, _config):
         mock_get.side_effect = [page("F1", cursor="next")] + [response(500)] * 3
         with self.assertRaises(slack_api.SlackAPIError) as caught:
             slack_api.fetch_files_from_channel("C1")
         self.assertEqual([f["id"] for f in caught.exception.files], ["F1"])
         self.assertEqual(mock_get.call_count, 4)
 
-    def test_ok_false_raises_at_once(self, mock_get, mock_sleep):
+    def test_ok_false_raises_at_once(self, mock_get, mock_sleep, _config):
         mock_get.return_value = response(ok=False, error="missing_scope")
         with self.assertRaisesRegex(slack_api.SlackAPIError, "missing_scope"):
             slack_api.get_all_channels()
