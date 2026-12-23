@@ -13,11 +13,12 @@ MAX_API_ITERATIONS = config["MAX_API_ITERATIONS"]
 
 
 def get_all_channels() -> list:
-    channels, cursor = [], None
+    channels: list[dict] = []
+    cursor = None
     iterations = 0
 
     while iterations < MAX_API_ITERATIONS:
-        params = {
+        params: dict[str, str | int] = {
             "types": "public_channel,private_channel",
             "limit": 200,
             **({"cursor": cursor} if cursor else {}),
@@ -48,7 +49,7 @@ def fetch_files_from_channel(channel_id: str) -> list:
     iterations = 0
 
     while iterations < MAX_API_ITERATIONS:
-        params = {"channel": channel_id, "limit": 200, **({"cursor": cursor} if cursor else {})}
+        params: dict[str, str | int] = {"channel": channel_id, "limit": 200, **({"cursor": cursor} if cursor else {})}
         resp = requests.get(f"{SLACK_API_BASE_URL}/conversations.history", headers=HEADERS, params=params, timeout=10)
         data = resp.json()
 

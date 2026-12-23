@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import fake_slack  # noqa: F401  (must come before slackFiles)
 from slackFiles.downloader import get_unique_filename
 
 
