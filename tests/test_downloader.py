@@ -192,5 +192,19 @@ class TestReliableDownloads(unittest.TestCase):
                 self.assertEqual(self.saved(), ["F1"])
 
 
+class TestLinkFileName(unittest.TestCase):
+    def test_unusable_title_falls_back_to_sanitized_url(self):
+        url = "https://example.com/a"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch("slackFiles.downloader.get_config", return_value={"DOWNLOAD_DIR": Path(tmpdir), "HEADERS": {}}):
+                with patch("slackFiles.downloader.requests.get") as mock_get:
+                    mock_get.return_value.status_code = 200
+                    mock_get.return_value.headers = {}
+                    mock_get.return_value.iter_content.return_value = [b"data"]
+                    info = {"id": url, "name": "...", "external_url": url}
+                    self.assertTrue(download_file(info, "general", logging.getLogger("test")))
+            self.assertEqual([p.name for p in Path(tmpdir, "general").iterdir()], ["https___example.com_a"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -54,7 +54,9 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
         logger.warning(f"⚠️  No downloadable URL for file {file_info.get('id')}")
         return False
 
-    base = sanitize_filename(file_info.get("name") or file_info["id"], replacement_text="_") or file_info["id"]
+    base = sanitize_filename(file_info.get("name") or "", replacement_text="_")
+    if not base:  # for links the ID is a URL, so it needs sanitizing too
+        base = sanitize_filename(file_info["id"], replacement_text="_")
     config = get_config()
     channel_dir = config["DOWNLOAD_DIR"] / channel_name
     channel_dir.mkdir(parents=True, exist_ok=True)
