@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 import time
+from typing import Any
 
 from .config import get_config, validate_token
 from .downloader import download_file
@@ -10,7 +11,7 @@ from .slack_api import fetch_files_from_channel, get_all_channels
 from .tracker import load_downloaded_ids, persist_downloaded_ids
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Slack File Downloader")
     parser.add_argument("--debug", action="store_true", help="Limit to the first channel")
     parser.add_argument("--dry-run", action="store_true", help="Simulate downloads without saving files")
@@ -19,7 +20,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def main():
+def main() -> None:
     start_time = time.time()
     total_downloaded = 0
     total_skipped = 0
@@ -46,7 +47,7 @@ def main():
             persist_downloaded_ids(downloaded_ids, track_file)
     else:
         downloaded_ids = load_downloaded_ids(track_file)
-    new_ids = set()
+    new_ids: set[str] = set()
 
     logger.info("Fetching channels...")
     try:
@@ -68,6 +69,7 @@ def main():
         logger.debug("Debug mode: only first channel used.")
 
     for ch in channels:
+        files: list[dict[str, Any]]
         try:
             logger.info(f"Scanning #{ch['name']} ({ch['id']})...")
             files = fetch_files_from_channel(ch["id"])
@@ -103,7 +105,7 @@ def main():
             time.sleep(throttle)
 
     if args.summary_json:
-        summary = {
+        summary: dict[str, int | float] = {
             "downloaded": total_downloaded,
             "skipped": total_skipped,
             "duration": round(time.time() - start_time, 2),

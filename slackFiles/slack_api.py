@@ -1,5 +1,7 @@
 # slack_api.py
 
+from typing import Any
+
 import requests
 
 from .config import get_config
@@ -12,12 +14,13 @@ class SlackAPIError(Exception):
 
     def __init__(self, message: str):
         super().__init__(message)
-        self.files: list = []
+        self.files: list[dict[str, Any]] = []
 
 
-def _api_get(method: str, params: dict) -> tuple[dict, requests.Response]:
+def _api_get(method: str, params: dict[str, str | int]) -> tuple[dict[str, Any], requests.Response]:
     config = get_config()
     url = f"{config['SLACK_API_BASE_URL']}/{method}"
+    problem = ""
     for attempt in range(1, MAX_RETRIES + 1):
         resp = None
         try:
@@ -39,8 +42,8 @@ def _api_get(method: str, params: dict) -> tuple[dict, requests.Response]:
     raise SlackAPIError(f"{method} failed after {MAX_RETRIES} attempts: {problem}")
 
 
-def get_all_channels() -> list:
-    channels: list[dict] = []
+def get_all_channels() -> list[dict[str, Any]]:
+    channels: list[dict[str, Any]] = []
     cursor = None
     iterations = 0
     max_iterations = get_config()["MAX_API_ITERATIONS"]
@@ -67,7 +70,7 @@ def get_all_channels() -> list:
     return channels
 
 
-def _collect_files(msg: dict, files: list, seen_ids: set) -> None:
+def _collect_files(msg: dict[str, Any], files: list[dict[str, Any]], seen_ids: set[str]) -> None:
     for f in msg.get("files", []):
         if f["id"] not in seen_ids:
             seen_ids.add(f["id"])
@@ -81,7 +84,7 @@ def _collect_files(msg: dict, files: list, seen_ids: set) -> None:
             files.append({"id": url, "name": a.get("title", "external_link"), "external_url": url})
 
 
-def _collect_thread_files(channel_id: str, thread_ts: str, files: list, seen_ids: set) -> None:
+def _collect_thread_files(channel_id: str, thread_ts: str, files: list[dict[str, Any]], seen_ids: set[str]) -> None:
     cursor = None
     iterations = 0
     max_iterations = get_config()["MAX_API_ITERATIONS"]
@@ -109,8 +112,8 @@ def _collect_thread_files(channel_id: str, thread_ts: str, files: list, seen_ids
         logger.warning(f"⚠️ Exited thread {thread_ts} in {channel_id} due to API iteration limit: {iterations}.")
 
 
-def fetch_files_from_channel(channel_id: str) -> list:
-    files: list[dict] = []
+def fetch_files_from_channel(channel_id: str) -> list[dict[str, Any]]:
+    files: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     cursor = None
     thread_error = None
