@@ -3,6 +3,7 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import TypedDict
 
 import requests
 from dotenv import load_dotenv
@@ -10,8 +11,21 @@ from dotenv import load_dotenv
 TRACK_FILE_NAME = ".downloaded_file_ids.txt"
 
 
+class Config(TypedDict):
+    SLACK_TOKEN: str | None
+    HEADERS: dict[str, str]
+    SLACK_API_BASE_URL: str
+    DOWNLOAD_DIR: Path
+    ID_TRACK_FILE: Path
+    LEGACY_ID_TRACK_FILE: Path
+    LOG_FILE: Path
+    MAX_API_ITERATIONS: int
+    DOWNLOAD_THROTTLE: float
+    DEBUG_MODE: bool
+
+
 @lru_cache()
-def get_config():
+def get_config() -> Config:
     """Read the settings. Makes no network call and creates no files."""
     load_dotenv()
     token = os.getenv("SLACK_API_TOKEN")

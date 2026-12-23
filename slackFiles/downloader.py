@@ -2,7 +2,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -49,7 +49,7 @@ def is_slack_url(url: str) -> bool:
     return parsed.scheme == "https" and (host == "slack.com" or host.endswith(".slack.com"))
 
 
-def download_file(file_info: dict, channel_name: str, logger: logging.Logger) -> bool:
+def download_file(file_info: dict[str, Any], channel_name: str, logger: logging.Logger) -> bool:
     url = file_info.get("url_private_download") or file_info.get("url_private") or file_info.get("external_url")
     if not url:
         logger.warning(f"⚠️  No downloadable URL for file {file_info.get('id')}")
@@ -72,6 +72,7 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
     partial = channel_dir / f".{uuid4().hex}.part"
     expects_html = file_info.get("mimetype") == "text/html" or file_info.get("filetype") == "html"
 
+    problem = ""
     for attempt in range(1, MAX_RETRIES + 1):
         resp = None
         try:
