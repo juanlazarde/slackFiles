@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Minimum Python is now 3.10; the upper version limit is removed
 - Raised dependency minimums and pins to releases with security fixes
 - CI tests Python 3.10 to 3.14 and uses `actions/checkout@v7` and `actions/setup-python@v7`
+- Removed unused `setuptools`, `slack_sdk` and `wheel` from the runtime dependencies
 
 ### Fixed
 
