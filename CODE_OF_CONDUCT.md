@@ -32,9 +32,9 @@ This Code of Conduct applies within project spaces and in public spaces when an 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project team at **[t2n50i7gqh@chefalicious.com]**.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to GitHub with the **Report content** option in the menu of the comment, issue or pull request. See [Reporting abuse or spam](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
 
-All complaints will be reviewed and investigated and will result in a response that is deemed necessary and appropriate to the circumstances.
+GitHub reviews these reports. Project maintainers may also edit, hide or remove content, or block people, when they see unacceptable behavior.
 
 ## Attribution
 
