@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tracker is saved atomically after each file, so an interrupted run keeps its progress
 - An error on one file no longer skips the rest of the channel
 - The JSON summary counts only successful downloads and adds `failed` and `channels_failed`
+- `Retry-After` is now honored on rate-limited downloads
+- Downloads retry 408, 429, 500, 502, 503, 504 and network errors
+- Interrupted or failed downloads no longer leave partial files
+- A Slack login page returned instead of a file is reported as a failure
+- Slack listing calls are retried, and a failure is reported instead of returning a partial list as complete
+- Files with an empty name are saved under their ID
 
 ### Security
 

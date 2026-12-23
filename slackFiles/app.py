@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 import time
 
 from .config import get_config
@@ -34,7 +35,11 @@ def main():
     new_ids = set()
 
     logger.info("Fetching channels...")
-    channels = get_all_channels()
+    try:
+        channels = get_all_channels()
+    except Exception as e:
+        logger.error(f"❌ Could not list channels: {e}")
+        sys.exit(1)
 
     if args.channel:
         channels = [c for c in channels if c["name"] == args.channel]
@@ -53,9 +58,9 @@ def main():
             logger.info(f"Scanning #{ch['name']} ({ch['id']})...")
             files = fetch_files_from_channel(ch["id"])
         except Exception as e:
-            logger.warning(f"Skipping channel #{ch['name']} due to error: {e}")
+            logger.warning(f"⚠️ Could not list all files in #{ch['name']}: {e}")
             channels_failed += 1
-            continue
+            files = getattr(e, "files", [])
 
         logger.info(f"Found {len(files)} file(s).")
 

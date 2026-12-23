@@ -3,13 +3,43 @@
 import requests
 
 from .config import get_config
-from .downloader import rate_limit_sleep
+from .downloader import MAX_RETRIES, rate_limit_sleep
 from .logger import logger
 
 config = get_config()
 SLACK_API_BASE_URL = config["SLACK_API_BASE_URL"]
 HEADERS = config["HEADERS"]
 MAX_API_ITERATIONS = config["MAX_API_ITERATIONS"]
+
+
+class SlackAPIError(Exception):
+    """A listing call failed. `files` holds any files found before the failure."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.files: list = []
+
+
+def _api_get(method: str, params: dict) -> tuple[dict, requests.Response]:
+    for attempt in range(1, MAX_RETRIES + 1):
+        resp = None
+        try:
+            resp = requests.get(f"{SLACK_API_BASE_URL}/{method}", headers=HEADERS, params=params, timeout=10)
+            if resp.status_code != 429 and resp.status_code < 500:
+                data = resp.json()
+                if not data.get("ok"):
+                    raise SlackAPIError(f"{method}: {data.get('error')}")
+                return data, resp
+            problem = f"HTTP {resp.status_code}"
+        except requests.exceptions.RequestException as e:
+            problem = str(e)
+
+        if attempt < MAX_RETRIES:
+            logger.warning(f"⚠️ {method}: {problem} | Attempt {attempt}/{MAX_RETRIES}, retrying")
+            rate_limited = resp is not None and resp.status_code == 429
+            rate_limit_sleep(resp if rate_limited else None, 2**attempt)
+
+    raise SlackAPIError(f"{method} failed after {MAX_RETRIES} attempts: {problem}")
 
 
 def get_all_channels() -> list:
@@ -23,12 +53,7 @@ def get_all_channels() -> list:
             "limit": 200,
             **({"cursor": cursor} if cursor else {}),
         }
-        resp = requests.get(f"{SLACK_API_BASE_URL}/conversations.list", headers=HEADERS, params=params, timeout=10)
-        data = resp.json()
-
-        if not data.get("ok"):
-            logger.error(f"❌ Failed to fetch channels: {data.get('error')}")
-            break
+        data, resp = _api_get("conversations.list", params)
 
         channels.extend(ch for ch in data["channels"] if ch.get("is_member"))
         cursor = data.get("response_metadata", {}).get("next_cursor")
@@ -45,17 +70,17 @@ def get_all_channels() -> list:
 
 
 def fetch_files_from_channel(channel_id: str) -> list:
-    files, seen_ids, cursor = [], set(), None
+    files: list[dict] = []
+    seen_ids, cursor = set(), None
     iterations = 0
 
     while iterations < MAX_API_ITERATIONS:
         params: dict[str, str | int] = {"channel": channel_id, "limit": 200, **({"cursor": cursor} if cursor else {})}
-        resp = requests.get(f"{SLACK_API_BASE_URL}/conversations.history", headers=HEADERS, params=params, timeout=10)
-        data = resp.json()
-
-        if not data.get("ok"):
-            logger.error(f"❌ Error fetching messages from {channel_id}: {data.get('error')}")
-            break
+        try:
+            data, resp = _api_get("conversations.history", params)
+        except SlackAPIError as e:
+            e.files = files
+            raise
 
         for msg in data.get("messages", []):
             for f in msg.get("files", []):

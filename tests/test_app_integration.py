@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import fake_slack  # noqa: F401  (must come before slackFiles)
 from slackFiles import app
+from slackFiles.slack_api import SlackAPIError
 
 
 class TestAppIntegration(unittest.TestCase):
@@ -102,6 +103,26 @@ class TestProgressTracking(unittest.TestCase):
         self.run_app(fetch, channels=("bad", "good"))
         self.assertEqual(self.counts()["channels_failed"], 1)
         self.assertEqual(self.counts()["downloaded"], 1)
+
+    def test_partial_listing_still_downloads_found_files(self):
+        def fetch(channel_id):
+            error = SlackAPIError("ratelimited")
+            error.files = [file_info("F1")]
+            raise error
+
+        self.run_app(fetch)
+        self.assertEqual(self.recorded(), {"F1"})
+        self.assertEqual(self.counts()["channels_failed"], 1)
+
+    def test_channel_list_failure_exits_non_zero(self):
+        with (
+            patch("slackFiles.app.get_all_channels", side_effect=SlackAPIError("invalid_auth")),
+            patch("slackFiles.app.load_downloaded_ids", return_value=set()),
+            patch("slackFiles.app.parse_args", return_value=MagicMock(channel=None)),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            app.main()
+        self.assertEqual(caught.exception.code, 1)
 
     def test_same_file_in_two_channels_is_saved_in_both(self):
         mock_download = self.run_app([file_info("F1")], channels=("a", "b"))

@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import requests
 import requests.exceptions
@@ -15,10 +16,18 @@ config = get_config()
 DOWNLOAD_DIR = config["DOWNLOAD_DIR"]
 HEADERS = config["HEADERS"]
 MAX_RETRIES = 3
+RETRY_STATUSES = {408, 429, 500, 502, 503, 504}
 
 
 def rate_limit_sleep(response: Optional[requests.Response] = None, default: float = 1.0) -> None:
-    time.sleep(int(response.headers.get("Retry-After", default)) if response else default)
+    delay = default
+    if response is not None:  # a 4xx or 5xx Response is falsy
+        try:
+            seconds = int(response.headers.get("Retry-After", ""))
+            delay = seconds if seconds >= 0 else default
+        except (TypeError, ValueError):
+            pass
+    time.sleep(delay)
 
 
 def get_unique_filename(base: str, directory: Path) -> Path:
@@ -48,7 +57,7 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
         logger.warning(f"⚠️  No downloadable URL for file {file_info.get('id')}")
         return False
 
-    base = sanitize_filename(file_info.get("name", file_info["id"]), replacement_text="_")
+    base = sanitize_filename(file_info.get("name") or file_info["id"], replacement_text="_") or file_info["id"]
     channel_dir = DOWNLOAD_DIR / channel_name
     channel_dir.mkdir(parents=True, exist_ok=True)
 
@@ -59,50 +68,41 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
         return False
     filename = filepath.name
 
+    partial = channel_dir / f".{uuid4().hex}.part"
+    expects_html = file_info.get("mimetype") == "text/html" or file_info.get("filetype") == "html"
+
     for attempt in range(1, MAX_RETRIES + 1):
+        resp = None
         try:
             headers = HEADERS if is_slack_url(url) else {}
             resp = requests.get(url, headers=headers, stream=True, timeout=10)
             if resp.status_code == 200:
-                with open(filepath, "wb") as f:
+                content_type = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
+                if content_type == "text/html" and is_slack_url(url) and not expects_html:
+                    logger.error(
+                        f"❌ Failed to download {filename}: Slack returned an HTML page instead of the file. "
+                        "Check that the token has access to it (files:read scope)."
+                    )
+                    return False
+                with open(partial, "xb") as f:
                     for chunk in resp.iter_content(1024):
                         f.write(chunk)
+                os.replace(partial, filepath)
                 logger.info(f"⬇️ {filename} | #{channel_name} | ID: {file_info.get('id')} | URL: {url}")
                 return True
-            elif resp.status_code == 429:
-                logger.warning(f"⚠️ Rate limited. Retrying in {attempt} seconds...")
-                rate_limit_sleep(resp, attempt)
-                continue
-            elif resp.status_code == 404:
-                logger.warning(f"⚠️ File not found: {filename} (404)")
-                return False
-            elif resp.status_code == 403:
-                logger.warning(f"⚠️ Permission denied: {filename} (403)")
-                return False
-            elif resp.status_code == 500:
-                logger.warning(f"⚠️ Server error: {filename} (500)")
-            elif resp.status_code == 503:
-                logger.warning(f"⚠️ Service unavailable: {filename} (503)")
-                return False
-            elif resp.status_code == 408:
-                logger.warning(f"⚠️ Request timeout: {filename} (408)")
-                return False
-            elif resp.status_code == 400:
-                logger.warning(f"⚠️ Bad request: {filename} (400)")
-                return False
-            elif resp.status_code == 401:
-                logger.warning(f"⚠️ Unauthorized: {filename} (401)")
-                return False
-            elif resp.status_code == 429:
-                logger.warning(f"⚠️ Too many requests: {filename} (429)")
-            else:
-                logger.warning(f"⚠️ Failed ({resp.status_code}): {filename}")
+            problem = f"HTTP {resp.status_code}"
+            if resp.status_code not in RETRY_STATUSES:
+                logger.error(f"❌ Failed to download {filename}: {problem}")
                 return False
         except requests.exceptions.RequestException as e:
-            logger.warning(f"⚠️ Request error: {filename} | Attempt {attempt}/{MAX_RETRIES}: {e}")
-            if attempt == MAX_RETRIES:
-                logger.error(f"❌ Failed to download {filename} after {MAX_RETRIES} attempts.")
-        time.sleep(2**attempt)  # Exponential backoff
-    else:
-        logger.error(f"❌ Failed to download {url} after {MAX_RETRIES} attempts.")
+            problem = str(e)
+        finally:
+            partial.unlink(missing_ok=True)
+
+        if attempt < MAX_RETRIES:
+            logger.warning(f"⚠️ {filename}: {problem} | Attempt {attempt}/{MAX_RETRIES}, retrying")
+            honor = resp is not None and resp.status_code in (429, 503)
+            rate_limit_sleep(resp if honor else None, 2**attempt)  # Exponential backoff
+
+    logger.error(f"❌ Failed to download {filename} after {MAX_RETRIES} attempts: {problem}")
     return False
