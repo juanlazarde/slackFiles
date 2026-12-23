@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+import fake_slack  # noqa: F401  (must come before slackFiles)
 from slackFiles import app
 
 
