@@ -6,7 +6,7 @@ Only the latest released version of this project is currently supported.
 
 | Python version | Supported |
 |----------------|-----------|
-| 3.10 to 3.14   | ✅         |
+| 3.10 to 3.15   | ✅         |
 | older          | ❌         |
 
 ## Reporting a Vulnerability
