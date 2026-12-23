@@ -94,5 +94,68 @@ class TestListingRetries(unittest.TestCase):
         mock_get.assert_called_once()
 
 
+def messages(*items, cursor=""):
+    return response(ok=True, messages=list(items), response_metadata={"next_cursor": cursor})
+
+
+def message(*file_ids, **fields):
+    return {"files": [{"id": file_id} for file_id in file_ids], **fields}
+
+
+@fake_config
+@patch("slackFiles.downloader.time.sleep")
+@patch("slackFiles.slack_api.requests.get")
+class TestThreadFiles(unittest.TestCase):
+    PARENT = message("F1", ts="1.0", thread_ts="1.0", reply_count=2)
+
+    def ids(self, files):
+        return [f["id"] for f in files]
+
+    def test_collects_every_page_of_replies_once(self, mock_get, mock_sleep, _config):
+        link = {"original_url": "https://example.com/doc"}
+        mock_get.side_effect = [
+            messages(self.PARENT, message("F4", ts="0.5")),
+            messages(self.PARENT, message("F2"), cursor="next"),
+            messages(self.PARENT, message("F3", attachments=[link])),
+        ]
+        files = slack_api.fetch_files_from_channel("C1")
+
+        self.assertEqual(self.ids(files), ["F1", "F2", "F3", "https://example.com/doc", "F4"])
+        calls = mock_get.call_args_list
+        self.assertTrue(calls[1].args[0].endswith("/conversations.replies"))
+        self.assertEqual(calls[1].kwargs["params"], {"channel": "C1", "ts": "1.0", "limit": 200})
+        self.assertEqual(calls[2].kwargs["params"]["cursor"], "next")
+        self.assertEqual(mock_sleep.call_count, 2)
+
+    def test_message_without_replies_is_not_looked_up(self, mock_get, mock_sleep, _config):
+        mock_get.return_value = messages(message("F1", ts="1.0", reply_count=0))
+        slack_api.fetch_files_from_channel("C1")
+        mock_get.assert_called_once()
+
+    def test_failed_thread_keeps_the_rest_of_the_channel(self, mock_get, mock_sleep, _config):
+        mock_get.side_effect = [
+            messages(self.PARENT, cursor="older"),
+            response(ok=False, error="thread_not_found"),
+            messages(message("F9")),
+        ]
+        with self.assertRaisesRegex(slack_api.SlackAPIError, "thread_not_found") as caught:
+            slack_api.fetch_files_from_channel("C1")
+        self.assertEqual(self.ids(caught.exception.files), ["F1", "F9"])
+
+    def test_iteration_limit_applies_per_thread(self, mock_get, mock_sleep, _config):
+        mock_get.side_effect = [
+            messages(self.PARENT),
+            messages(message("F2"), cursor="more"),
+            messages(message("F3"), cursor="more"),
+        ]
+        with (
+            patch.dict(CONFIG, {"MAX_API_ITERATIONS": 2}),
+            self.assertLogs("slack_downloader", "WARNING") as logs,
+        ):
+            files = slack_api.fetch_files_from_channel("C1")
+        self.assertEqual(self.ids(files), ["F1", "F2", "F3"])
+        self.assertIn("iteration limit", logs.output[0])
+
+
 if __name__ == "__main__":
     unittest.main()

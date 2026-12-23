@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Files and links shared in thread replies are downloaded
+
 ### Changed
 
 - The tracker and log now live in `DOWNLOAD_DIR`; an existing `slack_downloads` tracker is copied to a custom folder

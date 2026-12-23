@@ -67,9 +67,51 @@ def get_all_channels() -> list:
     return channels
 
 
+def _collect_files(msg: dict, files: list, seen_ids: set) -> None:
+    for f in msg.get("files", []):
+        if f["id"] not in seen_ids:
+            seen_ids.add(f["id"])
+            files.append(f)
+    for a in msg.get("attachments", []):
+        url = a.get("original_url") or a.get("title_link")
+        if url and url not in seen_ids:
+            seen_ids.add(url)
+            files.append({"id": url, "name": a.get("title", "external_link"), "external_url": url})
+
+
+def _collect_thread_files(channel_id: str, thread_ts: str, files: list, seen_ids: set) -> None:
+    cursor = None
+    iterations = 0
+    max_iterations = get_config()["MAX_API_ITERATIONS"]
+
+    while iterations < max_iterations:
+        params: dict[str, str | int] = {
+            "channel": channel_id,
+            "ts": thread_ts,
+            "limit": 200,
+            **({"cursor": cursor} if cursor else {}),
+        }
+        data, resp = _api_get("conversations.replies", params)
+
+        for msg in data.get("messages", []):
+            _collect_files(msg, files, seen_ids)
+
+        cursor = data.get("response_metadata", {}).get("next_cursor")
+        if not cursor:
+            break
+
+        iterations += 1
+        rate_limit_sleep(resp)
+
+    if iterations == max_iterations:
+        logger.warning(f"⚠️ Exited thread {thread_ts} in {channel_id} due to API iteration limit: {iterations}.")
+
+
 def fetch_files_from_channel(channel_id: str) -> list:
     files: list[dict] = []
-    seen_ids, cursor = set(), None
+    seen_ids: set[str] = set()
+    cursor = None
+    thread_error = None
     iterations = 0
     max_iterations = get_config()["MAX_API_ITERATIONS"]
 
@@ -82,15 +124,15 @@ def fetch_files_from_channel(channel_id: str) -> list:
             raise
 
         for msg in data.get("messages", []):
-            for f in msg.get("files", []):
-                if f["id"] not in seen_ids:
-                    seen_ids.add(f["id"])
-                    files.append(f)
-            for a in msg.get("attachments", []):
-                url = a.get("original_url") or a.get("title_link")
-                if url and url not in seen_ids:
-                    seen_ids.add(url)
-                    files.append({"id": url, "name": a.get("title", "external_link"), "external_url": url})
+            _collect_files(msg, files, seen_ids)
+            if msg.get("reply_count", 0) > 0:
+                rate_limit_sleep(resp)
+                try:
+                    _collect_thread_files(channel_id, msg.get("thread_ts") or msg["ts"], files, seen_ids)
+                except SlackAPIError as e:
+                    # Carry on, so that one bad thread does not hide older messages
+                    logger.warning(f"⚠️ {e}")
+                    thread_error = e
 
         cursor = data.get("response_metadata", {}).get("next_cursor")
         if not cursor:
@@ -101,5 +143,9 @@ def fetch_files_from_channel(channel_id: str) -> list:
 
     if iterations == max_iterations:
         logger.warning(f"⚠️ Exited fetching files in channel {channel_id} due to API iteration limit: {iterations}.")
+
+    if thread_error:
+        thread_error.files = files
+        raise thread_error
 
     return files
