@@ -42,11 +42,11 @@ def is_slack_url(url: str) -> bool:
     return parsed.scheme == "https" and (host == "slack.com" or host.endswith(".slack.com"))
 
 
-def download_file(file_info: dict, channel_name: str, logger: logging.Logger) -> None:
+def download_file(file_info: dict, channel_name: str, logger: logging.Logger) -> bool:
     url = file_info.get("url_private_download") or file_info.get("url_private") or file_info.get("external_url")
     if not url:
         logger.warning(f"⚠️  No downloadable URL for file {file_info.get('id')}")
-        return
+        return False
 
     base = sanitize_filename(file_info.get("name", file_info["id"]), replacement_text="_")
     channel_dir = DOWNLOAD_DIR / channel_name
@@ -56,7 +56,7 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
         filepath = get_unique_filename(base, channel_dir)
     except RuntimeError as e:
         logger.warning(f"⚠️ {e}")
-        return
+        return False
     filename = filepath.name
 
     for attempt in range(1, MAX_RETRIES + 1):
@@ -68,36 +68,36 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
                     for chunk in resp.iter_content(1024):
                         f.write(chunk)
                 logger.info(f"⬇️ {filename} | #{channel_name} | ID: {file_info.get('id')} | URL: {url}")
-                break
+                return True
             elif resp.status_code == 429:
                 logger.warning(f"⚠️ Rate limited. Retrying in {attempt} seconds...")
                 rate_limit_sleep(resp, attempt)
                 continue
             elif resp.status_code == 404:
                 logger.warning(f"⚠️ File not found: {filename} (404)")
-                break
+                return False
             elif resp.status_code == 403:
                 logger.warning(f"⚠️ Permission denied: {filename} (403)")
-                break
+                return False
             elif resp.status_code == 500:
                 logger.warning(f"⚠️ Server error: {filename} (500)")
             elif resp.status_code == 503:
                 logger.warning(f"⚠️ Service unavailable: {filename} (503)")
-                break
+                return False
             elif resp.status_code == 408:
                 logger.warning(f"⚠️ Request timeout: {filename} (408)")
-                break
+                return False
             elif resp.status_code == 400:
                 logger.warning(f"⚠️ Bad request: {filename} (400)")
-                break
+                return False
             elif resp.status_code == 401:
                 logger.warning(f"⚠️ Unauthorized: {filename} (401)")
-                break
+                return False
             elif resp.status_code == 429:
                 logger.warning(f"⚠️ Too many requests: {filename} (429)")
             else:
                 logger.warning(f"⚠️ Failed ({resp.status_code}): {filename}")
-                break
+                return False
         except requests.exceptions.RequestException as e:
             logger.warning(f"⚠️ Request error: {filename} | Attempt {attempt}/{MAX_RETRIES}: {e}")
             if attempt == MAX_RETRIES:
@@ -105,3 +105,4 @@ def download_file(file_info: dict, channel_name: str, logger: logging.Logger) ->
         time.sleep(2**attempt)  # Exponential backoff
     else:
         logger.error(f"❌ Failed to download {url} after {MAX_RETRIES} attempts.")
+    return False

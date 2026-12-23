@@ -26,6 +26,8 @@ def main():
     start_time = time.time()
     total_downloaded = 0
     total_skipped = 0
+    total_failed = 0
+    channels_failed = 0
 
     args = parse_args()
     downloaded_ids = load_downloaded_ids(ID_TRACK_FILE)
@@ -50,29 +52,36 @@ def main():
         try:
             logger.info(f"Scanning #{ch['name']} ({ch['id']})...")
             files = fetch_files_from_channel(ch["id"])
-            logger.info(f"Found {len(files)} file(s).")
+        except Exception as e:
+            logger.warning(f"Skipping channel #{ch['name']} due to error: {e}")
+            channels_failed += 1
+            continue
 
-            for i, f in enumerate(files, 1):
+        logger.info(f"Found {len(files)} file(s).")
+
+        for i, f in enumerate(files, 1):
+            try:
                 if f["id"] in downloaded_ids:
                     logger.debug(f"Skipped: {f.get('name', f['id'])} (already downloaded)")
                     total_skipped += 1
                     continue
-                else:
-                    total_downloaded += 1
 
                 logger.info(f"Downloading {i}/{len(files)}: {f.get('name', f['id'])}")
+                saved = args.dry_run or download_file(f, ch["name"], logger)
+            except Exception as e:
+                logger.warning(f"⚠️ Failed to download {f.get('name') or f.get('id')}: {e}")
+                saved = False
 
+            if saved:
+                total_downloaded += 1
                 if not args.dry_run:
-                    download_file(f, ch["name"], logger)
+                    new_ids.add(f["id"])
+                    persist_downloaded_ids(downloaded_ids | new_ids, ID_TRACK_FILE)
+            else:
+                total_failed += 1
 
-                new_ids.add(f["id"])
-                logger.debug(f"Sleeping for {DOWNLOAD_THROTTLE:.2f} seconds")
-                time.sleep(DOWNLOAD_THROTTLE)
-        except Exception as e:
-            logger.warning(f"Skipping channel #{ch['name']} due to error: {e}")
-            continue
-
-    persist_downloaded_ids(downloaded_ids | new_ids, ID_TRACK_FILE)
+            logger.debug(f"Sleeping for {DOWNLOAD_THROTTLE:.2f} seconds")
+            time.sleep(DOWNLOAD_THROTTLE)
 
     if args.summary_json:
         summary = {
@@ -80,6 +89,8 @@ def main():
             "skipped": total_skipped,
             "duration": round(time.time() - start_time, 2),
             "channels_processed": len(channels),
+            "failed": total_failed,
+            "channels_failed": channels_failed,
         }
         with open(args.summary_json, "w") as f:
             json.dump(summary, f, indent=2)

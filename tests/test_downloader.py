@@ -71,5 +71,26 @@ class TestDownloadFileToken(unittest.TestCase):
                 self.assertEqual(self.sent_headers(url), {})
 
 
+class TestDownloadFileResult(unittest.TestCase):
+    def download(self, status):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with (
+                patch("slackFiles.downloader.DOWNLOAD_DIR", Path(tmpdir)),
+                patch("slackFiles.downloader.requests.get") as mock_get,
+                patch("slackFiles.downloader.time.sleep"),
+            ):
+                mock_get.return_value.status_code = status
+                mock_get.return_value.headers = {}
+                mock_get.return_value.iter_content.return_value = [b"data"]
+                info = {"id": "F1", "name": "f", "url_private": "https://files.slack.com/f"}
+                return download_file(info, "general", logging.getLogger("test"))
+
+    def test_true_only_when_saved(self):
+        self.assertIs(self.download(200), True)
+        for status in (404, 500):
+            with self.subTest(status=status):
+                self.assertIs(self.download(status), False)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Tests no longer need a Slack token or call the Slack API
 - Type errors reported by mypy in `slack_api.py`
+- Failed downloads are no longer recorded as downloaded, so the next run retries them
+- Dry runs no longer change the tracker file
+- The tracker is saved atomically after each file, so an interrupted run keeps its progress
+- An error on one file no longer skips the rest of the channel
+- The JSON summary counts only successful downloads and adds `failed` and `channels_failed`
 
 ### Security
 
