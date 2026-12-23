@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slack-file-downloader"
-version = "0.3.0"
+version = "0.3.1"
 description = "Download all files from Slack channels using the Slack API."
 authors = [{ name = "Juan Lazarde" }]
 readme = "README.md"
